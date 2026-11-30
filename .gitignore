@@ -1,0 +1,15 @@
+# 忽略教材 PDF 仓库（体积大，且自带 .git）
+Book-Mathmatical-Foundation-of-Reinforcement-Learning/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 编辑器与工具
+.trae/
+.DS_Store
+.idea/
+.vscode/
