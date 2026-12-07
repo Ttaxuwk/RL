@@ -1,6 +1,6 @@
 import copy
 import numpy as np
-
+import gymnasium
 """第4章 动态规划：悬崖漫步上的策略迭代"""
 
 
@@ -34,7 +34,6 @@ class CliffWalkingEnv:
                     P[i * self.ncol + j][a] = [(1, next_state, reward, done)]
         return P
 
-
 class PolicyIteration:
     def __init__(self, env, theta, gamma):
         self.env = env
@@ -59,6 +58,7 @@ class PolicyIteration:
                 qsa_list = []
                 for a in range(4):
                     qsa_list.append(self.pi[s][a] * self.compute_qsa(s, a))
+                #key step:这里我们运用了加权平均数，这代表我们积累的是期望
                 new_v[s] = sum(qsa_list)
                 max_diff = max(max_diff, abs(new_v[s] - self.v[s]))
             # 整轮算完再同步替换，否则就是异步更新
@@ -156,12 +156,14 @@ class ValueIteration:
                     p, next_state, r, done = res
                     qsa += p * (r + self.gamma * self.v[next_state] *(1 - done))
                 qsa_list.append(qsa)
+            #key step:这里我们用的是最大值，对应贝尔曼最优方程
             maxq = max(qsa_list)
             cntq = qsa_list.count(maxq)
             self.pi[s] = [1 / cntq if q == maxq else 0 for q in qsa_list]
 
 
 if __name__ == "__main__":
+    # ===== 1. 自定义悬崖漫步：价值迭代 =====
     env = CliffWalkingEnv()
     action_meaning = ["^", "v", "<", ">"]
     theta = 0.001
@@ -170,3 +172,21 @@ if __name__ == "__main__":
     agent.value_iteration()
     # 最后一行的状态编号：37~47，其中 37~46 是悬崖，47 是终点
     print_agent(agent, action_meaning, list(range(37, 47)), [47])
+
+    # ===== 2. 教材 4.3：gymnasium 冰湖 + 策略迭代 =====
+    # gymnasium 1.0 起包装层不再转发属性，必须先 unwrapped 才能拿到 P
+    fl = gymnasium.make("FrozenLake-v1").unwrapped
+    holes, ends = set(), set()
+    for s in fl.P:
+        for a in fl.P[s]:
+            for p, s_next, r, terminated in fl.P[s][a]:
+                if r > 0:                                  # 奖励>0 只会指向终点 G
+                    ends.add(s_next)
+                elif terminated and s_next not in ends:    # 其余 terminated → 洞 H
+                    holes.add(s_next)
+
+    # gymnasium 冰湖的动作编号: 0左 1下 2右 3上，与自定义悬崖漫步不同
+    fl_action_meaning = ["<", "v", ">", "^"]
+    fl_agent = PolicyIteration(fl, theta, gamma)
+    fl_agent.policy_iteration()
+    print_agent(fl_agent, fl_action_meaning, holes, ends)
